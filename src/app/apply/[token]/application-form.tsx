@@ -60,6 +60,8 @@ interface FormData {
   /* Step 4 — Occupancy Details */
   numberOfOccupants: number;
   occupantNames: string[];
+  occupantStatuses: string[];
+  occupantOccupations: string[];
   hasPets: boolean;
   petDetails: string;
   isSmoker: boolean;
@@ -93,6 +95,17 @@ const STEP_LABELS = [
   "Occupancy",
   "References",
   "Consent",
+];
+
+const EMPLOYMENT_STATUS_OPTIONS = [
+  { value: "", label: "Select employment status" },
+  { value: "employed_full_time", label: "Employed full-time" },
+  { value: "employed_part_time", label: "Employed part-time" },
+  { value: "self_employed", label: "Self-employed" },
+  { value: "student", label: "Student" },
+  { value: "retired", label: "Retired" },
+  { value: "not_employed", label: "Not currently employed" },
+  { value: "other", label: "Other" },
 ];
 
 const LEASE_TERM_OPTIONS = [
@@ -229,6 +242,8 @@ export function ApplicationForm({
 
     numberOfOccupants: 1,
     occupantNames: [""],
+    occupantStatuses: [""],
+    occupantOccupations: [""],
     hasPets: false,
     petDetails: "",
     isSmoker: false,
@@ -265,17 +280,42 @@ export function ApplicationForm({
   /* ---- occupant helpers ---- */
   function handleOccupantCountChange(count: number) {
     const clamped = Math.max(1, count);
-    const names = [...form.occupantNames];
-    if (clamped > names.length) {
-      for (let i = names.length; i < clamped; i++) names.push("");
-    } else {
-      names.length = clamped;
-    }
+    const resize = (arr: string[]) => {
+      const next = [...arr];
+      if (clamped > next.length) {
+        for (let i = next.length; i < clamped; i++) next.push("");
+      } else {
+        next.length = clamped;
+      }
+      return next;
+    };
     setForm((prev) => ({
       ...prev,
       numberOfOccupants: clamped,
-      occupantNames: names,
+      occupantNames: resize(prev.occupantNames),
+      occupantStatuses: resize(prev.occupantStatuses),
+      occupantOccupations: resize(prev.occupantOccupations),
     }));
+  }
+
+  function updateOccupantField(
+    field: "occupantStatuses" | "occupantOccupations",
+    index: number,
+    value: string
+  ) {
+    setForm((prev) => {
+      const next = [...prev[field]];
+      next[index] = value;
+      return { ...prev, [field]: next };
+    });
+    const key = `occupant_${index}`;
+    if (errors[key]) {
+      setErrors((prev) => {
+        const n = { ...prev };
+        delete n[key];
+        return n;
+      });
+    }
   }
 
   function updateOccupantName(index: number, value: string) {
@@ -313,6 +353,12 @@ export function ApplicationForm({
     if (step === 3) {
       if (form.numberOfOccupants < 1)
         errs.numberOfOccupants = "At least 1 occupant is required";
+      form.occupantNames.forEach((name, i) => {
+        if (!name.trim())
+          errs[`occupant_${i}`] = "Name is required";
+        else if (!form.occupantStatuses[i])
+          errs[`occupant_${i}`] = "Employment status is required";
+      });
       if (!form.desiredMoveInDate)
         errs.desiredMoveInDate = "Move-in date is required";
       if (!form.desiredLeaseTerm)
@@ -365,7 +411,15 @@ export function ApplicationForm({
       const res = await fetch("/api/applications/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, token }),
+        body: JSON.stringify({
+          ...form,
+          occupants: form.occupantNames.map((name, i) => ({
+            name: name.trim(),
+            employment_status: form.occupantStatuses[i] || null,
+            occupation: form.occupantOccupations[i]?.trim() || null,
+          })),
+          token,
+        }),
       });
 
       if (!res.ok) {
@@ -885,11 +939,19 @@ export function ApplicationForm({
               <span className="material-symbols-outlined text-[18px] text-primary">
                 group
               </span>
-              Occupant Names
+              Occupants
+            </p>
+            <p className="text-xs text-on-surface-variant">
+              List everyone who will live in the home, including yourself.
             </p>
             {form.occupantNames.map((name, i) => (
-              <div key={i}>
-                <label className={labelBase}>Occupant {i + 1}</label>
+              <div
+                key={i}
+                className="space-y-2 pt-3 first:pt-0 border-t first:border-t-0 border-outline-variant/40"
+              >
+                <label className={labelBase}>
+                  Occupant {i + 1} <span className="text-red-500">*</span>
+                </label>
                 <input
                   type="text"
                   className={inputBase}
@@ -897,6 +959,33 @@ export function ApplicationForm({
                   value={name}
                   onChange={(e) => updateOccupantName(i, e.target.value)}
                 />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <select
+                    className={selectBase}
+                    aria-label={`Employment status of occupant ${i + 1}`}
+                    value={form.occupantStatuses[i] ?? ""}
+                    onChange={(e) =>
+                      updateOccupantField("occupantStatuses", i, e.target.value)
+                    }
+                  >
+                    {EMPLOYMENT_STATUS_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value} disabled={!o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    className={inputBase}
+                    aria-label={`Occupation of occupant ${i + 1}`}
+                    placeholder="Occupation (e.g. Nurse, Electrician)"
+                    value={form.occupantOccupations[i] ?? ""}
+                    onChange={(e) =>
+                      updateOccupantField("occupantOccupations", i, e.target.value)
+                    }
+                  />
+                </div>
+                <FieldError message={errors[`occupant_${i}`]} />
               </div>
             ))}
           </div>

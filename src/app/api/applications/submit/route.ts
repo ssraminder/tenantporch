@@ -30,52 +30,82 @@ export async function POST(req: NextRequest) {
     const ip = req.headers.get("x-forwarded-for") ?? req.headers.get("x-real-ip") ?? "unknown";
     const userAgent = req.headers.get("user-agent") ?? "unknown";
 
+    // The form posts its state with camelCase keys (see application-form.tsx).
+    const f = formData as Record<string, any>;
+    const str = (v: unknown) =>
+      typeof v === "string" && v.trim() ? v.trim() : null;
+    const num = (v: unknown) =>
+      v === null || v === undefined || v === "" || isNaN(Number(v))
+        ? null
+        : Number(v);
+
+    const firstName = str(f.firstName);
+    const lastName = str(f.lastName);
+    const email = str(f.email);
+    if (!firstName || !lastName || !email) {
+      return NextResponse.json(
+        { error: "First name, last name and email are required" },
+        { status: 400 }
+      );
+    }
+
+    // Occupants: [{ name, employment_status, occupation }]
+    const occupants = Array.isArray(f.occupants)
+      ? f.occupants
+          .filter((o: any) => o && typeof o.name === "string" && o.name.trim())
+          .map((o: any) => ({
+            name: o.name.trim(),
+            employment_status: str(o.employment_status),
+            occupation: str(o.occupation),
+          }))
+      : [];
+
     const applicationData = {
-      first_name: formData.first_name,
-      last_name: formData.last_name,
-      email: formData.email,
-      phone: formData.phone || null,
-      date_of_birth: formData.date_of_birth || null,
-      current_address: formData.current_address || null,
-      current_landlord_name: formData.current_landlord_name || null,
-      current_landlord_phone: formData.current_landlord_phone || null,
-      current_landlord_email: formData.current_landlord_email || null,
-      current_rent: formData.current_rent ? Number(formData.current_rent) : null,
-      current_lease_end: formData.current_lease_end || null,
-      reason_for_leaving: formData.reason_for_leaving || null,
-      previous_address: formData.previous_address || null,
-      previous_landlord_name: formData.previous_landlord_name || null,
-      previous_landlord_phone: formData.previous_landlord_phone || null,
-      previous_landlord_email: formData.previous_landlord_email || null,
-      employer_name: formData.employer_name || null,
-      job_title: formData.job_title || null,
-      employer_address: formData.employer_address || null,
-      employer_phone: formData.employer_phone || null,
-      employment_duration: formData.employment_duration || null,
-      monthly_income: formData.monthly_income ? Number(formData.monthly_income) : null,
-      additional_income: formData.additional_income ? Number(formData.additional_income) : null,
-      additional_income_description: formData.additional_income_description || null,
-      has_been_evicted: formData.has_been_evicted ?? false,
-      eviction_details: formData.eviction_details || null,
-      has_filed_bankruptcy: formData.has_filed_bankruptcy ?? false,
-      bankruptcy_details: formData.bankruptcy_details || null,
-      number_of_occupants: formData.number_of_occupants ? Number(formData.number_of_occupants) : 1,
-      occupant_names: formData.occupant_names ?? [],
-      has_pets: formData.has_pets ?? false,
-      pet_details: formData.pet_details || null,
-      is_smoker: formData.is_smoker ?? false,
-      has_vehicle: formData.has_vehicle ?? false,
-      vehicle_details: formData.vehicle_details || null,
-      move_in_date: formData.move_in_date || null,
-      desired_lease_term: formData.desired_lease_term || null,
-      personal_reference_name: formData.personal_reference_name || null,
-      personal_reference_phone: formData.personal_reference_phone || null,
-      personal_reference_relationship: formData.personal_reference_relationship || null,
-      consent_credit_check: formData.consent_credit_check ?? false,
-      consent_reference_check: formData.consent_reference_check ?? false,
-      consent_background_check: formData.consent_background_check ?? false,
-      consent_pipa: formData.consent_pipa ?? false,
-      applicant_signature: formData.applicant_signature || null,
+      first_name: firstName,
+      last_name: lastName,
+      email,
+      phone: str(f.phone),
+      date_of_birth: str(f.dateOfBirth),
+      current_address: str(f.currentAddress),
+      current_landlord_name: str(f.currentLandlordName),
+      current_landlord_phone: str(f.currentLandlordPhone),
+      current_landlord_email: str(f.currentLandlordEmail),
+      current_rent: num(f.currentMonthlyRent),
+      current_lease_end: str(f.leaseEndDate),
+      reason_for_leaving: str(f.reasonForLeaving),
+      previous_address: str(f.previousAddress),
+      previous_landlord_name: str(f.previousLandlordName),
+      previous_landlord_phone: str(f.previousLandlordPhone),
+      previous_landlord_email: str(f.previousLandlordEmail),
+      employer_name: str(f.employerName),
+      job_title: str(f.jobTitle),
+      employer_address: str(f.employerAddress),
+      employer_phone: str(f.employerPhone),
+      employment_duration: str(f.employmentDuration),
+      monthly_income: num(f.monthlyIncome),
+      additional_income: num(f.additionalIncomeAmount),
+      additional_income_description: str(f.additionalIncomeDescription),
+      has_been_evicted: f.hasBeenEvicted === true,
+      eviction_details: str(f.evictionDetails),
+      has_filed_bankruptcy: f.hasFiledBankruptcy === true,
+      bankruptcy_details: str(f.bankruptcyDetails),
+      number_of_occupants: num(f.numberOfOccupants) ?? Math.max(occupants.length, 1),
+      occupant_names: occupants,
+      has_pets: f.hasPets === true,
+      pet_details: str(f.petDetails),
+      is_smoker: f.isSmoker === true,
+      has_vehicle: f.hasVehicle === true,
+      vehicle_details: str(f.vehicleDetails),
+      move_in_date: str(f.desiredMoveInDate),
+      desired_lease_term: str(f.desiredLeaseTerm),
+      personal_reference_name: str(f.personalRefName),
+      personal_reference_phone: str(f.personalRefPhone),
+      personal_reference_relationship: str(f.personalRefRelationship),
+      consent_credit_check: f.consentCreditCheck === true,
+      consent_reference_check: f.consentReferenceCheck === true,
+      consent_background_check: f.consentBackgroundCheck === true,
+      consent_pipa: f.consentPIPA === true,
+      applicant_signature: str(f.signatureFullName),
       signature_date: new Date().toISOString().split("T")[0],
       ip_address: ip,
       user_agent: userAgent,
@@ -121,7 +151,7 @@ export async function POST(req: NextRequest) {
       user_id: existing.landlord_id,
       type: "general",
       title: "New Application Received",
-      body: `${formData.first_name} ${formData.last_name} submitted a rental application.`,
+      body: `${firstName} ${lastName} submitted a rental application.`,
       link: `/admin/applications/${applicationId}`,
     });
 
