@@ -12,6 +12,17 @@ import {
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+
+const EMPLOYMENT_STATUS_LABELS: Record<string, string> = {
+  employed_full_time: "Employed full-time",
+  employed_part_time: "Employed part-time",
+  self_employed: "Self-employed",
+  student: "Student",
+  retired: "Retired",
+  not_employed: "Not currently employed",
+  other: "Other",
+};
+
 export default async function ApplicationDetailPage({
   params,
 }: {
@@ -378,20 +389,46 @@ export default async function ApplicationDetailPage({
               />
               <div>
                 <p className="text-xs text-on-surface-variant uppercase tracking-wider font-semibold mb-1">
-                  Occupant Names
+                  Occupants
                 </p>
-                {application.occupant_names &&
-                (application.occupant_names as string[]).length > 0 ? (
-                  <ul className="text-sm text-on-surface space-y-0.5">
-                    {(application.occupant_names as string[]).map(
-                      (name: string, i: number) => (
-                        <li key={i} className="flex items-center gap-1.5">
-                          <span className="material-symbols-outlined text-xs text-on-surface-variant">
-                            person
-                          </span>
-                          {name}
-                        </li>
-                      )
+                {Array.isArray(application.occupant_names) &&
+                application.occupant_names.length > 0 ? (
+                  <ul className="text-sm text-on-surface space-y-1">
+                    {(application.occupant_names as unknown[]).map(
+                      (entry: unknown, i: number) => {
+                        // Older applications stored plain names; newer ones
+                        // store { name, employment_status, occupation }.
+                        const o =
+                          typeof entry === "string"
+                            ? { name: entry, employment_status: null, occupation: null }
+                            : (entry as {
+                                name?: string;
+                                employment_status?: string | null;
+                                occupation?: string | null;
+                              });
+                        const status = o.employment_status
+                          ? EMPLOYMENT_STATUS_LABELS[o.employment_status] ??
+                            o.employment_status
+                          : null;
+                        const detail = [status, o.occupation]
+                          .filter(Boolean)
+                          .join(" \u00b7 ");
+                        return (
+                          <li key={i} className="flex items-start gap-1.5">
+                            <span className="material-symbols-outlined text-xs text-on-surface-variant mt-0.5">
+                              person
+                            </span>
+                            <span>
+                              {o.name || "\u2014"}
+                              {detail && (
+                                <span className="block text-xs text-on-surface-variant">
+                                  {detail}
+                                </span>
+                              )}
+                            </span>
+                          </li>
+                        );
+                      }
                     )}
                   </ul>
                 ) : (
