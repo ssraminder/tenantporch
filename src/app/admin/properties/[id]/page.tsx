@@ -216,7 +216,7 @@ export default async function PropertyDetailPage({
     .eq("property_id", propertyId)
     .eq("landlord_id", rpUser.id)
     .eq("is_public_link", true)
-    .is("first_name", null)
+    .or("first_name.is.null,first_name.eq.")
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();

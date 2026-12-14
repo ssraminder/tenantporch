@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 
@@ -8,7 +8,8 @@ export default async function ApplicationConfirmation({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const supabase = await createClient();
+  // Same as /apply/<token>: the applicant is anonymous; the token gates access.
+  const supabase = createAdminClient();
 
   const { data: app } = await supabase
     .from("rp_tenant_applications")

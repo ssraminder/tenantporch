@@ -373,7 +373,8 @@ export function ApplicationForm({
         throw new Error(data.error || "Failed to submit application");
       }
 
-      router.push(`/apply/${token}/confirmation`);
+      const data = await res.json().catch(() => ({}));
+      router.push(`/apply/${data.token ?? token}/confirmation`);
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Something went wrong"

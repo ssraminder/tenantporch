@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { notFound } from "next/navigation";
 import { ApplicationForm } from "./application-form";
 
@@ -8,7 +8,10 @@ export default async function ApplyPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const supabase = await createClient();
+  // /apply/<token> is opened by prospective tenants who are not logged in, so
+  // a session-based client is blocked by RLS. The 64-char random token is the
+  // capability check; only the fields needed to render the form are read.
+  const supabase = createAdminClient();
 
   // Look up the application link by token
   const { data: app } = await supabase
